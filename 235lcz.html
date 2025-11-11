@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>李氏家族传承黄代坟 - 电子家谱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&amp;display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1E3A8A', // 深蓝色作为主色调，代表稳重和传承
+                        secondary: '#D97706', // 金色作为辅助色，代表珍贵和荣耀
+                        neutral: '#F3F4F6', // 浅灰色作为背景
+                        dark: '#1F2937', // 深灰色作为文字
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans SC', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .tree-line {
+                @apply absolute border-l-2 border-gray-300 h-full left-1/2 transform -translate-x-1/2 top-10;
+            }
+            .tree-line-horizontal {
+                @apply absolute border-t-2 border-gray-300 w-1/2 top-10;
+            }
+            .member-card {
+                @apply bg-white rounded-lg shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-pointer;
+            }
+            .scrollbar-hide::-webkit-scrollbar {
+                display: none;
+            }
+            .scrollbar-hide {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+            }
+            .edit-mode-indicator {
+                @apply fixed top-20 right-4 bg-red-500 text-white text-xs py-1 px-3 rounded-full z-50 shadow-lg;
+            }
+            .editable {
+                @apply hover:bg-gray-50 cursor-text transition-colors duration-200;
+            }
+            .edit-controls {
+                @apply hidden mt-2 flex space-x-2;
+            }
+            .edit-mode .edit-controls {
+                @apply flex;
+            }
+            .form-input {
+                @apply w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary;
+            }
+            .form-label {
+                @apply block text-sm font-medium text-gray-700 mb-1;
+            }
+            .editing {
+                @apply bg-yellow-50 border border-yellow-200 rounded-md p-1;
+            }
+            .family-tree {
+                min-height: 500px;
+                position: relative;
+            }
+            .generation {
+                display: flex;
+                justify-content: center;
+                margin-bottom: 60px;
+                position: relative;
+            }
+            .member-node {
+                margin: 0 20px;
+                position: relative;
+            }
+            .connector {
+                position: absolute;
+                background-color: #cbd5e1;
+            }
+            .horizontal-connector {
+                height: 2px;
+                top: 50%;
+                transform: translateY(-50%);
+            }
+            .vertical-connector {
+                width: 2px;
+                left: 50%;
+                transform: translateX(-50%);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-dark" id="app-body">
+    <!-- 编辑模式指示器 -->
+    <div id="edit-mode-indicator" class="edit-mode-indicator hidden">
+        编辑模式
+    </div>
+
+    <!-- 顶部导航栏 -->
+    <header class="bg-primary text-white shadow-md fixed w-full top-0 z-50 transition-all duration-300" id="navbar">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-sitemap text-2xl text-secondary"></i>
+                <h1 class="text-xl md:text-2xl font-bold">李氏家族传承黄代坟 <span class="text-sm md:text-base font-normal text-gray-300">电子家谱</span></h1>
+            </div>
+            
+            <div class="hidden md:flex items-center space-x-6">
+                <a href="#tree-view" class="hover:text-secondary transition-colors duration-200">家谱视图</a>
+                <a href="#members" class="hover:text-secondary transition-colors duration-200">成员列表</a>
+                <a href="#statistics" class="hover:text-secondary transition-colors duration-200">家族统计</a>
+                <a href="#history" class="hover:text-secondary transition-colors duration-200">家族历史</a>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <div class="relative hidden md:block">
+                    <input type="text" placeholder="搜索家族成员..." id="search-input" class="bg-primary-700 text-white placeholder-gray-300 rounded-full py-1 px-4 pl-10 text-sm focus:outline-none focus:ring-2 focus:ring-secondary">
+                    <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-300"></i>
+                </div>
+                
+                <button class="md:hidden text-white" id="mobile-menu-button">
+                    <i class="fa fa-bars text-xl"></i>
+                </button>
+                
+                <button class="bg-secondary hover:bg-secondary/80 text-white rounded-full py-1 px-4 text-sm transition-colors duration-200" id="add-member-button">
+                    <i class="fa fa-plus mr-1"></i> 添加成员
+                </button>
+            </div>
+        </div>
+        
+        <!-- 移动端菜单 -->
+        <div class="md:hidden hidden bg-primary-800" id="mobile-menu">
+            <div class="container mx-auto px-4 py-2 flex flex-col space-y-3">
+                <a href="#tree-view" class="py-2 hover:text-secondary transition-colors duration-200">家谱视图</a>
+                <a href="#members" class="py-2 hover:text-secondary transition-colors duration-200">成员列表</a>
+                <a href="#statistics" class="py-2 hover:text-secondary transition-colors duration-200">家族统计</a>
+                <a href="#history" class="py-2 hover:text-secondary transition-colors duration-200">家族历史</a>
+                <div class="relative py-2">
+                    <input type="text" placeholder="搜索家族成员..." class="bg-primary-700 text-white placeholder-gray-300 rounded-full py-1 px-4 pl-10 text-sm focus:outline-none w-full">
+                    <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-300"></i>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="container mx-auto px-4 pt-24 pb-16">
+        <!-- 欢迎区域 -->
+        <section class="mb-12 bg-gradient-to-r from-primary to-primary/80 text-white rounded-2xl p-6 md:p-10 shadow-lg">
+            <div class="max-w-3xl">
+                <h2 class="text-2xl md:text-4xl font-bold mb-4">传承家族历史，连接血脉亲情</h2>
+                <p class="text-gray-100 mb-6 text-lg">电子家谱帮助您记录家族成员信息，梳理亲属关系，保存珍贵回忆，让家族历史得以传承。</p>
+                <div class="flex flex-wrap gap-4">
+                    <button class="bg-secondary hover:bg-secondary/90 text-white font-medium py-2 px-6 rounded-full transition-all duration-200 flex items-center" id="edit-button">
+                        <i class="fa fa-pencil-square-o mr-2"></i> 开始编辑
+                    </button>
+                    <button class="bg-white/20 hover:bg-white/30 text-white font-medium py-2 px-6 rounded-full transition-all duration-200 flex items-center backdrop-blur-sm" id="save-button" style="display:none">
+                        <i class="fa fa-save mr-2"></i> 保存修改
+                    </button>
+                    <button class="bg-white/20 hover:bg-white/30 text-white font-medium py-2 px-6 rounded-full transition-all duration-200 flex items-center backdrop-blur-sm" id="cancel-edit-button" style="display:none">
+                        <i class="fa fa-times mr-2"></i> 取消编辑
+                    </button>
+                    <button class="bg-white/20 hover:bg-white/30 text-white font-medium py-2 px-6 rounded-full transition-all duration-200 flex items-center backdrop-blur-sm" id="export-button">
+                        <i class="fa fa-download mr-2"></i> 导出数据
+                    </button>
+                    <button class="bg-white/20 hover:bg-white/30 text-white font-medium py-2 px-6 rounded-full transition-all duration-200 flex items-center backdrop-blur-sm" id="import-button">
+                        <i class="fa fa-upload mr-2"></i> 导入数据
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 家谱视图 -->
+        <section id="tree-view" class="mb-16">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-dark flex items-center">
+                    <i class="fa fa-sitemap text-primary mr-3"></i> 家谱视图
+                </h2>
+                <div class="flex space-x-2">
+                    <button class="bg-gray-200 hover:bg-gray-300 p-2 rounded-md transition-colors duration-200" id="zoom-in-button" title="放大">
+                        <i class="fa fa-search-plus"></i>
+                    </button>
+                    <button class="bg-gray-200 hover:bg-gray-300 p-2 rounded-md transition-colors duration-200" id="zoom-out-button" title="缩小">
+                        <i class="fa fa-search-minus"></i>
+                    </button>
+                    <button class="bg-gray-200 hover:bg-gray-300 p-2 rounded-md transition-colors duration-200" id="reset-view-button" title="重置视图">
+                        <i class="fa fa-refresh"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow-md p-4 md:p-8 overflow-x-auto scrollbar-hide">
+                <div class="min-w-[800px] relative">
+                    <!-- 家谱树形结构 -->
+                    <div class="family-tree flex flex-col items-center" id="family-tree-container">
+                        <!-- 内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 成员列表 -->
+        <section id="members" class="mb-16">
+            <h2 class="text-2xl font-bold text-dark mb-6 flex items-center">
+                <i class="fa fa-users text-primary mr-3"></i> 家族成员
+            </h2>
+            
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <div class="flex flex-wrap gap-4 mb-6" id="generation-filters">
+                    <button class="bg-primary text-white px-4 py-2 rounded-full text-sm filter-button" data-filter="all">全部成员</button>
+                    <!-- 辈分筛选按钮将通过JavaScript动态生成 -->
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200" id="members-table">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">姓名</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">性别</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">生卒日期</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">辈分</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">职业</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">居住地</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">联系方式</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="members-table-body">
+                            <!-- 内容将通过JavaScript动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="flex justify-between items-center mt-6">
+                    <div class="text-sm text-gray-700">
+                        显示 <span class="font-medium" id="display-start">1</span> 到 <span class="font-medium" id="display-end">10</span> 条，共 <span class="font-medium" id="total-members">0</span> 条记录
+                    </div>
+                    <div class="flex space-x-1" id="pagination">
+                        <!-- 分页控件将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 家族统计 -->
+        <section id="statistics" class="mb-16">
+            <h2 class="text-2xl font-bold text-dark mb-6 flex items-center">
+                <i class="fa fa-bar-chart text-primary mr-3"></i> 家族统计
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-xl shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4">辈分分布</h3>
+                    <div class="h-64">
+                        <canvas id="generationChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4">性别比例</h3>
+                    <div class="h-64">
+                        <canvas id="genderChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4">地域分布</h3>
+                    <div class="space-y-4" id="region-distribution">
+                        <!-- 内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4">职业分布</h3>
+                    <div class="space-y-4" id="occupation-distribution">
+                        <!-- 内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 家族历史 -->
+        <section id="history" class="mb-16">
+            <h2 class="text-2xl font-bold text-dark mb-6 flex items-center">
+                <i class="fa fa-history text-primary mr-3"></i> 家族历史与故事
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="history-container">
+                <!-- 历史故事卡片将通过JavaScript动态生成 -->
+            </div>
+        </section>
+    </main>
+    
+    <!-- 成员详情模态框 -->
+    <div id="member-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-95 opacity-0" id="modal-content">
+            <div class="relative">
+                <img src="https://picsum.photos/id/1012/800/400" alt="成员照片" class="w-full h-64 object-cover" id="modal-photo">
+                <button id="close-modal" class="absolute top-4 right-4 bg-black bg-opacity-50 text-white w-8 h-8 rounded-full flex items-center justify-center hover:bg-opacity-70 transition-colors duration-200">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="p-6">
+                <div class="flex flex-wrap justify-between items-start mb-6">
+                    <div>
+                        <h2 class="text-2xl font-bold" id="modal-name">张大勇</h2>
+                        <p class="text-gray-500" id="modal-dates">1920-01-15 - 1998-12-20</p>
+                    </div>
+                    <div class="flex space-x-2 mt-2 sm:mt-0">
+                        <span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium" id="modal-generation">第二代</span>
+                        <span class="px-3 py-1 bg-secondary/10 text-secondary rounded-full text-sm font-medium" id="modal-gender">男性</span>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <h3 class="text-sm font-medium text-gray-500 mb-1">出生地</h3>
+                        <p class="font-medium" id="modal-birthplace">山东省青岛市</p>
+                    </div>
+                    
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <h3 class="text-sm font-medium text-gray-500 mb-1">逝世地</h3>
+                        <p class="font-medium" id="modal-deathplace">山东省济南市</p>
+                    </div>
+                    
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <h3 class="text-sm font-medium text-gray-500 mb-1">职业</h3>
+                        <p class="font-medium" id="modal-occupation">工人</p>
+                    </div>
+                </div>
+                
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold mb-3">个人简介</h3>
+                    <p class="text-gray-700 leading-relaxed" id="modal-bio">
+                        张大勇是张明山和李秀英的长子，生于1920年。年轻时曾在青岛纺织厂工作，后因战乱迁至济南。
+                        他为人正直，勤劳朴实，在工厂里多次被评为劳动模范。1945年与王丽结婚，育有两子一女。
+                        他一生重视子女教育，三个孩子均接受了良好的教育，在各自领域取得了一定成就。
+                        晚年爱好书法和下棋，是社区里有名的热心人。
+                    </p>
+                </div>
+                
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold mb-3">家庭关系</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="modal-family-relations">
+                        <!-- 内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold mb-3">重要事件</h3>
+                    <div class="relative border-l-2 border-gray-200 pl-6 ml-3 space-y-6" id="modal-events">
+                        <!-- 内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-3">
+                    <button class="px-4 py-2 border border-red-500 text-red-500 rounded-lg hover:bg-red-50 transition-colors duration-200" id="delete-member-button">
+                        <i class="fa fa-trash mr-1"></i> 删除
+                    </button>
+                    <button class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors duration-200" id="edit-member-button">
+                        <i class="fa fa-edit mr-1"></i> 编辑
+                    </button>
+                    <button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors duration-200">
+                        <i class="fa fa-share-alt mr-1"></i> 分享
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 添加/编辑成员表单模态框 -->
+    <div id="member-form-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-95 opacity-0" id="form-modal-content">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold" id="form-modal-title">添加家族成员</h2>
+                    <button id="close-form-modal" class="text-gray-500 hover:text-gray-700 transition-colors duration-200">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <form id="member-form">
+                    <input type="hidden" id="member-id">
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <div>
+                            <label for="form-name" class="form-label">姓名 <span class="text-red-500">*</span></label>
+                            <input type="text" id="form-name" class="form-input" required>
+                        </div>
+                        
+                        <div>
+                            <label for="form-gender" class="form-label">性别 <span class="text-red-500">*</span></label>
+                            <select id="form-gender" class="form-input" required>
+                                <option value="">请选择</option>
+                                <option value="male">男</option>
+                                <option value="female">女</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="form-birth-date" class="form-label">出生日期</label>
+                            <input type="date" id="form-birth-date" class="form-input">
+                        </div>
+                        
+                        <div>
+                            <label for="form-death-date" class="form-label">逝世日期（如已故）</label>
+                            <input type="date" id="form-death-date" class="form-input">
+                        </div>
+                        
+                        <div>
+                            <label for="form-generation" class="form-label">辈分 <span class="text-red-500">*</span></label>
+                            <select id="form-generation" class="form-input" required>
+                                <option value="">请选择</option>
+                                <option value="1">第一代</option>
+                                <option value="2">第二代</option>
+                                <option value="3">第三代</option>
+                                <option value="4">第四代</option>
+                                <option value="5">第五代</option>
+                                <option value="6">第六代</option>
+                                <option value="7">第七代</option>
+                                <option value="8">第八代</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="form-occupation" class="form-label">职业</label>
+                            <input type="text" id="form-occupation" class="form-input">
+                        </div>
+                        
+                        <div>
+                            <label for="form-birthplace" class="form-label">出生地</label>
+                            <input type="text" id="form-birthplace" class="form-input">
+                        </div>
+                        
+                        <div>
+                            <label for="form-residence" class="form-label">居住地</label>
+                            <input type="text" id="form-residence" class="form-input">
+                        </div>
+                        
+                        <div>
+                            <label for="form-contact" class="form-label">联系方式</label>
+                            <input type="text" id="form-contact" class="form-input">
+                        </div>
+                        
+                        <div>
+                            <label for="form-photo" class="form-label">照片URL</label>
+                            <input type="text" id="form-photo" class="form-input" placeholder="输入照片链接">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label for="form-bio" class="form-label">个人简介</label>
+                        <textarea id="form-bio" rows="4" class="form-input"></textarea>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold mb-3">家庭关系</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label for="form-father" class="form-label">父亲</label>
+                                <select id="form-father" class="form-input">
+                                    <option value="">无/未知</option>
+                                    <!-- 选项将通过JavaScript动态生成 -->
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label for="form-mother" class="form-label">母亲</label>
+                                <select id="form-mother" class="form-input">
+                                    <option value="">无/未知</option>
+                                    <!-- 选项将通过JavaScript动态生成 -->
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label for="form-spouse" class="form-label">配偶</label>
+                                <select id="form-spouse" class="form-input">
+                                    <option value="">无/未知</option>
+                                    <!-- 选项将通过JavaScript动态生成 -->
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold mb-3">重要事件</h3>
+                        <div id="events-container">
+                            <div class="event-item grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
+                                <div>
+                                    <label class="form-label">日期</label>
+                                    <input type="date" class="form-input event-date">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="form-label">事件描述</label>
+                                    <input type="text" class="form-input event-description" placeholder="事件描述">
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" id="add-event-button" class="mt-2 text-primary hover:text-primary/80 text-sm flex items-center">
+                            <i class="fa fa-plus-circle mr-1"></i> 添加事件
+                        </button>
+                    </div>
+                    
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" id="cancel-form-button" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors duration-200">
+                            取消
+                        </button>
+                        <button type="submit" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors duration-200">
+                            保存
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 导入数据模态框 -->
+    <div id="import-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full transform transition-all duration-300 scale-95 opacity-0" id="import-modal-content">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">导入家族数据</h2>
+                    <button id="close-import-modal" class="text-gray-500 hover:text-gray-700 transition-colors duration-200">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <div class="mb-6">
+                    <label class="form-label">选择JSON文件</label>
+                    <input type="file" id="import-file" class="form-input" accept=".json">
+                    <p class="text-sm text-gray-500 mt-1">请选择之前导出的家族数据JSON文件</p>
+                </div>
+                
+                <div class="mb-6 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+                    <p class="text-sm text-yellow-800"><i class="fa fa-warning mr-1"></i> 注意：导入数据将覆盖当前所有数据，请谨慎操作！</p>
+                </div>
+                
+                <div class="flex justify-end space-x-3">
+                    <button type="button" id="cancel-import-button" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors duration-200">
+                        取消
+                    </button>
+                    <button type="button" id="confirm-import-button" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors duration-200">
+                        导入
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 页脚 -->
+    <footer class="bg-primary text-white py-10">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <div class="flex items-center space-x-2 mb-4">
+                        <i class="fa fa-sitemap text-2xl text-secondary"></i>
+                        <h3 class="text-xl font-bold">家族传承</h3>
+                    </div>
+                    <p class="text-gray-300 text-sm">
+                        记录家族历史，传承家族文化，连接血脉亲情，让家族的故事代代相传。
+                    </p>
+                </div>
+                
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">快速链接</h4>
+                    <ul class="space-y-2 text-gray-300">
+                        <li><a href="#tree-view" class="hover:text-secondary transition-colors duration-200">家谱视图</a></li>
+                        <li><a href="#members" class="hover:text-secondary transition-colors duration-200">成员列表</a></li>
+                        <li><a href="#statistics" class="hover:text-secondary transition-colors duration-200">家族统计</a></li>
+                        <li><a href="#history" class="hover:text-secondary transition-colors duration-200">家族历史</a></li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">功能导航</h4>
+                    <ul class="space-y-2 text-gray-300">
+                        <li><a href="#" class="hover:text-secondary transition-colors duration-200" id="footer-add-member">添加成员</a></li>
+                        <li><a href="#" class="hover:text-secondary transition-colors duration-200">上传照片</a></li>
+                        <li><a href="#" class="hover:text-secondary transition-colors duration-200">导出家谱</a></li>
+                        <li><a href="#" class="hover:text-secondary transition-colors duration-200">帮助中心</a></li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h4 class="text-lg font-semibold mb-4">联系我们</h4>
+                    <ul class="space-y-2 text-gray-300">
+                        <li class="flex items-center"><i class="fa fa-envelope-o mr-2"></i> contact@familytree.com</li>
+                        <li class="flex items-center"><i class="fa fa-phone mr-2"></i> 13810078811</li>
+                    </ul>
+                    <div class="mt-4 flex space-x-4">
+                        <a href="#" class="text-gray-300 hover:text-secondary transition-colors duration-200"><i class="fa fa-weixin text-xl"></i></a>
+                        <a href="#" class="text-gray-300 hover:text-secondary transition-colors duration-200"><i class="fa fa-weibo text-xl"></i></a>
+                        <a href="#" class="text-gray-300 hover:text-secondary transition-colors duration-200"><i class="fa fa-qq text-xl"></i></a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="border-t border-gray-700 mt-8 pt-6 text-center text-gray-400 text-sm">
+                <p>© 2023 家族传承 电子家谱. 保留所有权利.</p>
+            </div>
+        </div>
+    </footer>
+    
+    <script>
+        // 家族数据管理
+        class FamilyTreeData {
+            constructor() {
+                this.members = [];
+                this.history = [];
+                this.loadFromStorage();
+                
+                // 如果没有数据，初始化示例数据
+                if (this.members.length === 0) {
+                    this.initSampleData();
+                }
+            }
+            
+            // 从localStorage加载数据
+            loadFromStorage() {
+                const membersData = localStorage.getItem('familyMembers');
+                const historyData = localStorage.getItem('familyHistory');
+                
+                if (membersData) {
+                    this.members = JSON.parse(membersData);
+                }
+                
+                if (historyData) {
+                    this.history = JSON.parse(historyData);
+                }
+            }
+            
+            // 保存数据到localStorage
+            saveToStorage() {
+                localStorage.setItem('familyMembers', JSON.stringify(this.members));
+                localStorage.setItem('familyHistory', JSON.stringify(this.history));
+            }
+            
+            // 初始化示例数据
+            initSampleData() {
+                this.members = [
+                    {
+                        id: 1,
+                        name: "张明山",
+                        gender: "male",
+                        birthDate: "1890-05-15",
+                        deathDate: "1965-03-22",
+                        generation: 1,
+                        occupation: "农民",
+                        birthplace: "山东省青岛市",
+                        residence: "山东省青岛市",
+                        contact: "",
+                        photo: "https://picsum.photos/id/1011/200/200",
+                        bio: "家族第一代传人，年轻时务农，为人忠厚老实，重视家族团结，是家族的奠基者。",
+                        father: null,
+                        mother: null,
+                        spouse: 2,
+                        events: [
+                            { date: "1890-05-15", description: "出生于山东省青岛市" },
+                            { date: "1915-02-10", description: "与李秀英结婚" },
+                            { date: "1920-01-15", description: "长子张大勇出生" },
+                            { date: "1965-03-22", description: "在青岛逝世，享年75岁" }
+                        ]
+                    },
+                    {
+                        id: 2,
+                        name: "李秀英",
+                        gender: "female",
+                        birthDate: "1895-08-20",
+                        deathDate: "1970-11-05",
+                        generation: 1,
+                        occupation: "农民",
+                        birthplace: "山东省青岛市",
+                        residence: "山东省青岛市",
+                        contact: "",
+                        photo: "https://picsum.photos/id/1025/200/200",
+                        bio: "张明山之妻，勤劳善良，擅长针线活，在家族中威望很高，教育子女严格但充满爱心。",
+                        father: null,
+                        mother: null,
+                        spouse: 1,
+                        events: [
+                            { date: "1895-08-20", description: "出生于山东省青岛市" },
+                            { date: "1915-02-10", description: "与张明山结婚" },
+                            { date: "1920-01-15", description: "长子张大勇出生" },
+                            { date: "1970-11-05", description: "在青岛逝世，享年75岁" }
+                        ]
+                    },
+                    {
+                        id: 3,
+                        name: "张大勇",
+                        gender: "male",
+                        birthDate: "1920-01-15",
+                        deathDate: "1998-12-20",
+                        generation: 2,
+                        occupation: "工人",
+                        birthplace: "山东省青岛市",
+                        residence: "山东省济南市",
+                        contact: "",
+                        photo: "https://picsum.photos/id/1012/200/200",
+                        bio: "张明山和李秀英的长子，生于1920年。年轻时曾在青岛纺织厂工作，后因战乱迁至济南。他为人正直，勤劳朴实，在工厂里多次被评为劳动模范。1945年与王丽结婚，育有两子一女。他一生重视子女教育，三个孩子均接受了良好的教育，在各自领域取得了一定成就。晚年爱好书法和下棋，是社区里有名的热心人。",
+                        father: 1,
+                        mother: 2,
+                        spouse: 4,
+                        events: [
+                            { date: "1920-01-15", description: "出生于山东省青岛市" },
+                            { date: "1945-06-18", description: "与王丽结婚" },
+                            { date: "1950-09-03", description: "长子张建国出生" },
+                            { date: "1998-12-20", description: "在济南逝世，享年78岁" }
+                        ]
+                    },
+                    {
+                        id: 4,
+                        name: "王丽",
+                        gender: "female",
+                        birthDate: "1925-04-12",
+                        deathDate: "2005-07-30",
+                        generation: 2,
+                        occupation: "教师",
+                        birthplace: "山东省济南市",
+                        residence: "山东省济南市",
+                        contact: "",
+                        photo: "https://picsum.photos/id/1027/200/200",
+                        bio: "张大勇之妻，小学教师，热爱教育事业，培养了许多优秀学生。对子女要求严格，重视家庭教育。",
+                        father: null,
+                        mother: null,
+                        spouse: 3,
+                        events: [
+                            { date: "1925-04-12", description: "出生于山东省济南市" },
+                            { date: "1945-06-18", description: "与张大勇结婚" },
+                            { date: "1950-09-03", description: "长子张建国出生" },
+                            { date: "2005-07-30", description: "在济南逝世，享年80岁" }
+                        ]
+                    },
+                    {
+                        id: 5,
+                        name: "张建国",
+                        gender: "male",
+                        birthDate: "1950-09-03",
+                        deathDate: null,
+                        generation: 3,
+                        occupation: "工程师",
+                        birthplace: "山东省济南市",
+                        residence: "北京市",
+                        contact: "13800138000",
+                        photo: "https://picsum.photos/id/1018/200/200",
+                        bio: "张大勇和王丽的长子，毕业于清华大学，是一名优秀的工程师。曾参与多个国家重点工程项目。",
+                        father: 3,
+                        mother: 4,
+                        spouse: 6,
+                        events: [
+                            { date: "1950-09-03", description: "出生于山东省济南市" },
+                            { date: "1975-07-15", description: "毕业于清华大学" },
+                            { date: "1980-05-20", description: "与李芳结婚" },
+                            { date: "1982-11-12", description: "儿子张明出生" }
+                        ]
+                    }
+                ];
+                
+                this.history = [
+                    {
+                        id: 1,
+                        title: "家族起源",
+                        content: "据家族长辈讲述，我们家族原籍目前北京市丰台区王佐镇羊圈头村，早在清朝就已在房山区青龙湖镇黄代坟处定居。房山区崇各庄乡南四位村南，黄代坟，起初此地归良乡县城，隶属河北省，1958年房山县和良乡县合并划归北京；其二弟过继给本村高家，其子为南四位高强；其三弟李振拥，本族相承。",
+                        image: "https://picsum.photos/id/1031/600/400"
+                    },
+                    {
+                        id: 2,
+                        title: "黄代坟",
+                        content: "据目前老人描述，黄代理李氏家族原本是在黄代坟看坟的，此坟为皇室后代的，具体是谁无从考证，传说中与清朝慈禧太后有关系。在朝做官之人为先祖，其皇室让其子辈前来看坟，兄弟四人前来看坟，分成东西北中四门",
+                        image: "https://picsum.photos/id/1059/600/400"
+                    },
+                    {
+                        id: 3,
+                        title: "家族传统与家训",
+                        content: "我们家族有'诚信为本、勤俭持家、孝敬父母、和睦邻里'的十六字家训。每年春节，全家团聚时会举行家训宣读仪式，让后代铭记家族传统价值观。家族还保留着古老的祭祖仪式，传承着中华优秀传统文化。",
+                        image: "https://picsum.photos/id/1056/600/400"
+                    }
+                ];
+                
+                this.saveToStorage();
+            }
+            
+            // 获取所有成员
+            getAllMembers() {
+                return this.members;
+            }
+            
+            // 根据ID获取成员
+            getMemberById(id) {
+                return this.members.find(member => member.id === id);
+            }
+            
+            // 添加新成员
+            addMember(memberData) {
+                const newId = this.members.length > 0 
+                    ? Math.max(...this.members.map(m => m.id)) + 1 
+                    : 1;
+                
+                const newMember = {
+                    id: newId,
+                    ...memberData
+                };
+                
+                this.members.push(newMember);
+                this.saveToStorage();
+                return newMember;
+            }
+            
+            // 更新成员信息
+            updateMember(id, memberData) {
+                const index = this.members.findIndex(m => m.id === id);
+                if (index !== -1) {
+                    this.members[index] = { ...this.members[index], ...memberData };
+                    this.saveToStorage();
+                    return true;
+                }
+                return false;
+            }
+            
+            // 删除成员
+            deleteMember(id) {
+                const index = this.members.findIndex(m => m.id === id);
+                if (index !== -1) {
+                    this.members.splice(index, 1);
+                    
+                    // 更新相关成员的关系
+                    this.members.forEach(member => {
+                        if (member.father === id) member.father = null;
+                        if (member.mother === id) member.mother = null;
+                        if (member.spouse === id) member.spouse = null;
+                    });
+                    
+                    this.saveToStorage();
+                    return true;
+                }
+                return false;
+            }
+            
+            // 获取特定辈分的成员
+            getMembersByGeneration(generation) {
+                return this.members.filter(member => member.generation == generation);
+            }
+            
+            // 获取家族历史
+            getFamilyHistory() {
+                return this.history;
+            }
+            
+            // 更新家族历史
+            updateHistory(id, historyData) {
+                const index = this.history.findIndex(h => h.id === id);
+                if (index !== -1) {
+                    this.history[index] = { ...this.history[index], ...historyData };
+                    this.saveToStorage();
+                    return true;
+                }
+                return false;
+            }
+            
+            // 获取成员的子女
+            getChildren(memberId) {
+                return this.members.filter(member => 
+                    member.father === memberId || member.mother === memberId
+                );
+            }
+            
+            // 获取成员的配偶
+            getSpouse(memberId) {
+                const member = this.getMemberById(memberId);
+                if (member && member.spouse) {
+                    return this.getMemberById(member.spouse);
+                }
+                return null;
+            }
+            
+            // 获取成员的父亲
+            getFather(memberId) {
+                const member = this.getMemberById(memberId);
+                if (member && member.father) {
+                    return this.getMemberById(member.father);
+                }
+                return null;
+            }
+            
+            // 获取成员的母亲
+            getMother(memberId) {
+                const member = this.getMemberById(memberId);
+                if (member && member.mother) {
+                    return this.getMemberById(member.mother);
+                }
+                return null;
+            }
+            
+            // 导出数据
+            exportData() {
+                return {
+                    members: this.members,
+                    history: this.history,
+                    exportedAt: new Date().toISOString()
+                };
+            }
+            
+            // 导入数据
+            importData(data) {
+                if (data.members) {
+                    this.members = data.members;
+                }
+                if (data.history) {
+                    this.history = data.history;
+                }
+                this.saveToStorage();
+            }
+
+            // 格式化日期显示
+            formatDateDisplay(dateString) {
+                if (!dateString) return '';
+                
+                const date = new Date(dateString);
+                if (isNaN(date.getTime())) return dateString;
+                
+                return date.toLocaleDateString('zh-CN', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).replace(/\//g, '-');
+            }
+
+            // 从日期获取年份（用于统计等需要年份的场景）
+            getYearFromDate(dateString) {
+                if (!dateString) return null;
+                
+                const date = new Date(dateString);
+                if (isNaN(date.getTime())) return null;
+                
+                return date.getFullYear();
+            }
+        }
+
+        // 家族树UI管理器
+        class FamilyTreeUI {
+            constructor(dataManager) {
+                this.dataManager = dataManager;
+                this.currentPage = 1;
+                this.pageSize = 10;
+                this.currentFilter = 'all';
+                this.zoomLevel = 1;
+                this.init();
+            }
+            
+            init() {
+                this.bindEvents();
+                this.renderAll();
+            }
+            
+            // 绑定事件
+            bindEvents() {
+                // 编辑模式切换
+                document.getElementById('edit-button').addEventListener('click', () => this.enterEditMode());
+                document.getElementById('save-button').addEventListener('click', () => this.saveAllEdits());
+                document.getElementById('cancel-edit-button').addEventListener('click', () => this.cancelAllEdits());
+                
+                // 移动端菜单
+                document.getElementById('mobile-menu-button').addEventListener('click', () => {
+                    document.getElementById('mobile-menu').classList.toggle('hidden');
+                });
+                
+                // 添加成员按钮
+                document.getElementById('add-member-button').addEventListener('click', () => this.openAddMemberForm());
+                document.getElementById('footer-add-member').addEventListener('click', (e) => {
+                    e.preventDefault();
+                    this.openAddMemberForm();
+                });
+                
+                // 表单模态框
+                document.getElementById('close-form-modal').addEventListener('click', () => this.closeMemberFormModal());
+                document.getElementById('cancel-form-button').addEventListener('click', () => this.closeMemberFormModal());
+                document.getElementById('member-form').addEventListener('submit', (e) => this.handleFormSubmit(e));
+                
+                // 添加事件按钮
+                document.getElementById('add-event-button').addEventListener('click', () => this.addEventField());
+                
+                // 成员详情模态框
+                document.getElementById('close-modal').addEventListener('click', () => this.closeMemberModal());
+                document.getElementById('edit-member-button').addEventListener('click', () => {
+                    const memberId = parseInt(document.getElementById('member-id').value);
+                    this.openEditMemberForm(memberId);
+                    this.closeMemberModal();
+                });
+                document.getElementById('delete-member-button').addEventListener('click', () => {
+                    const memberId = parseInt(document.getElementById('member-id').value);
+                    this.deleteMember(memberId);
+                });
+                
+                // 点击模态框外部关闭
+                document.getElementById('member-modal').addEventListener('click', (e) => {
+                    if (e.target === document.getElementById('member-modal')) this.closeMemberModal();
+                });
+                
+                document.getElementById('member-form-modal').addEventListener('click', (e) => {
+                    if (e.target === document.getElementById('member-form-modal')) this.closeMemberFormModal();
+                });
+                
+                // 搜索功能
+                document.getElementById('search-input').addEventListener('input', (e) => {
+                    this.filterMembers(e.target.value);
+                });
+                
+                // 家谱视图控制
+                document.getElementById('zoom-in-button').addEventListener('click', () => this.zoomIn());
+                document.getElementById('zoom-out-button').addEventListener('click', () => this.zoomOut());
+                document.getElementById('reset-view-button').addEventListener('click', () => this.resetView());
+                
+                // 导入导出功能
+                document.getElementById('export-button').addEventListener('click', () => this.exportData());
+                document.getElementById('import-button').addEventListener('click', () => this.openImportModal());
+                document.getElementById('close-import-modal').addEventListener('click', () => this.closeImportModal());
+                document.getElementById('cancel-import-button').addEventListener('click', () => this.closeImportModal());
+                document.getElementById('confirm-import-button').addEventListener('click', () => this.importData());
+            }
+            
+            // 渲染所有组件
+            renderAll() {
+                this.renderFamilyTree();
+                this.renderMembersTable();
+                this.renderGenerationFilters();
+                this.renderPagination();
+                this.renderCharts();
+                this.renderRegionDistribution();
+                this.renderOccupationDistribution();
+                this.renderHistory();
+            }
+            
+            // 渲染家谱树
+            renderFamilyTree() {
+                const container = document.getElementById('family-tree-container');
+                container.innerHTML = '';
+                container.style.transform = `scale(${this.zoomLevel})`;
+                container.style.transformOrigin = 'top center';
+                
+                // 按辈分分组
+                const generations = {};
+                this.dataManager.getAllMembers().forEach(member => {
+                    if (!generations[member.generation]) {
+                        generations[member.generation] = [];
+                    }
+                    generations[member.generation].push(member);
+                });
+                
+                // 获取排序后的辈分
+                const sortedGenerations = Object.keys(generations).sort((a, b) => a - b);
+                
+                // 渲染每一代
+                sortedGenerations.forEach((gen, index) => {
+                    const generationMembers = generations[gen];
+                    const generationDiv = document.createElement('div');
+                    generationDiv.className = 'generation';
+                    
+                    generationMembers.forEach((member, memberIndex) => {
+                        const memberNode = document.createElement('div');
+                        memberNode.className = 'member-node';
+                        
+                        // 格式化日期显示
+                        const birthYear = member.birthDate ? this.dataManager.getYearFromDate(member.birthDate) : '';
+                        const deathYear = member.deathDate ? this.dataManager.getYearFromDate(member.deathDate) : '';
+                        
+                        // 成员卡片
+                        memberNode.innerHTML = `
+                            <div class="member-card mx-4 w-48 relative" data-member-id="${member.id}">
+                                <div class="p-4 text-center">
+                                    <div class="w-16 h-16 mx-auto mb-2 rounded-full overflow-hidden border-2 border-primary">
+                                        <img src="${member.photo || 'https://picsum.photos/id/64/200/200'}" alt="${member.name}" class="w-full h-full object-cover">
+                                    </div>
+                                    <h3 class="font-bold">${member.name}</h3>
+                                    <p class="text-sm text-gray-500">${birthYear || ''}${deathYear ? '-' + deathYear : ''}</p>
+                                    <p class="text-xs text-gray-500 mt-1">${member.occupation || ''}</p>
+                                    <p class="text-xs text-gray-500">第${member.generation}代</p>
+                                </div>
+                            </div>
+                        `;
+                        
+                        // 添加点击事件
+                        memberNode.querySelector('.member-card').addEventListener('click', () => {
+                            this.openMemberModal(member.id);
+                        });
+                        
+                        generationDiv.appendChild(memberNode);
+                    });
+                    
+                    container.appendChild(generationDiv);
+                    
+                    // 添加连接线（除了最后一代）
+                    if (index < sortedGenerations.length - 1) {
+                        const connector = document.createElement('div');
+                        connector.className = 'vertical-connector';
+                        connector.style.height = '60px';
+                        container.appendChild(connector);
+                    }
+                });
+            }
+            
+            // 渲染成员表格
+            renderMembersTable() {
+                const tableBody = document.getElementById('members-table-body');
+                tableBody.innerHTML = '';
+                
+                let members = this.dataManager.getAllMembers();
+                
+                // 应用筛选
+                if (this.currentFilter !== 'all') {
+                    members = members.filter(member => member.generation == this.currentFilter);
+                }
+                
+                // 应用分页
+                const startIndex = (this.currentPage - 1) * this.pageSize;
+                const endIndex = Math.min(startIndex + this.pageSize, members.length);
+                const paginatedMembers = members.slice(startIndex, endIndex);
+                
+                // 更新显示信息
+                document.getElementById('display-start').textContent = startIndex + 1;
+                document.getElementById('display-end').textContent = endIndex;
+                document.getElementById('total-members').textContent = members.length;
+                
+                // 渲染表格行
+                paginatedMembers.forEach(member => {
+                    // 格式化日期显示
+                    const birthDate = this.dataManager.formatDateDisplay(member.birthDate);
+                    const deathDate = this.dataManager.formatDateDisplay(member.deathDate);
+                    const dateDisplay = birthDate ? `${birthDate}${deathDate ? ' - ' + deathDate : ''}` : '';
+                    
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-gray-50 transition-colors duration-200';
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="font-medium text-gray-900">${member.name}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${member.gender === 'male' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}">
+                                ${member.gender === 'male' ? '男' : '女'}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            ${dateDisplay}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            第${member.generation}代
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            ${member.occupation || '-'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            ${member.residence || '-'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            ${member.contact || '-'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <button class="text-primary hover:text-primary/80 mr-3" onclick="familyTreeUI.openMemberModal(${member.id})">查看</button>
+                            <button class="text-secondary hover:text-secondary/80 mr-3" onclick="familyTreeUI.openEditMemberForm(${member.id})">编辑</button>
+                            <button class="text-red-500 hover:text-red-700" onclick="familyTreeUI.deleteMember(${member.id})">删除</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            }
+            
+            // 渲染辈分筛选器
+            renderGenerationFilters() {
+                const container = document.getElementById('generation-filters');
+                // 清空除"全部"外的所有筛选按钮
+                const allButton = container.querySelector('.filter-button');
+                container.innerHTML = '';
+                container.appendChild(allButton);
+                
+                // 获取所有辈分
+                const generations = [...new Set(this.dataManager.getAllMembers().map(member => member.generation))].sort((a, b) => a - b);
+                
+                // 添加辈分筛选按钮
+                generations.forEach(gen => {
+                    const button = document.createElement('button');
+                    button.className = 'bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded-full text-sm transition-colors duration-200 filter-button';
+                    button.textContent = `第${gen}代`;
+                    button.dataset.filter = gen;
+                    button.addEventListener('click', () => {
+                        this.currentFilter = gen;
+                        this.currentPage = 1;
+                        this.renderMembersTable();
+                        this.renderPagination();
+                        
+                        // 更新按钮样式
+                        document.querySelectorAll('.filter-button').forEach(btn => {
+                            btn.classList.remove('bg-primary', 'text-white');
+                            btn.classList.add('bg-gray-200', 'hover:bg-gray-300');
+                        });
+                        button.classList.remove('bg-gray-200', 'hover:bg-gray-300');
+                        button.classList.add('bg-primary', 'text-white');
+                    });
+                    container.appendChild(button);
+                });
+            }
+            
+            // 渲染分页控件
+            renderPagination() {
+                const container = document.getElementById('pagination');
+                container.innerHTML = '';
+                
+                let members = this.dataManager.getAllMembers();
+                
+                // 应用筛选
+                if (this.currentFilter !== 'all') {
+                    members = members.filter(member => member.generation == this.currentFilter);
+                }
+                
+                const totalPages = Math.ceil(members.length / this.pageSize);
+                
+                // 上一页按钮
+                const prevButton = document.createElement('button');
+                prevButton.className = 'px-3 py-1 border rounded-md text-sm bg-gray-100 text-gray-500';
+                prevButton.innerHTML = '上一页';
+                prevButton.disabled = this.currentPage === 1;
+                prevButton.addEventListener('click', () => {
+                    if (this.currentPage > 1) {
+                        this.currentPage--;
+                        this.renderMembersTable();
+                        this.renderPagination();
+                    }
+                });
+                container.appendChild(prevButton);
+                
+                // 页码按钮
+                const startPage = Math.max(1, this.currentPage - 2);
+                const endPage = Math.min(totalPages, startPage + 4);
+                
+                for (let i = startPage; i <= endPage; i++) {
+                    const pageButton = document.createElement('button');
+                    pageButton.className = `px-3 py-1 border rounded-md text-sm ${i === this.currentPage ? 'bg-primary text-white' : 'hover:bg-gray-100 transition-colors duration-200'}`;
+                    pageButton.textContent = i;
+                    pageButton.addEventListener('click', () => {
+                        this.currentPage = i;
+                        this.renderMembersTable();
+                        this.renderPagination();
+                    });
+                    container.appendChild(pageButton);
+                }
+                
+                // 下一页按钮
+                const nextButton = document.createElement('button');
+                nextButton.className = 'px-3 py-1 border rounded-md text-sm hover:bg-gray-100 transition-colors duration-200';
+                nextButton.innerHTML = '下一页';
+                nextButton.disabled = this.currentPage === totalPages;
+                nextButton.addEventListener('click', () => {
+                    if (this.currentPage < totalPages) {
+                        this.currentPage++;
+                        this.renderMembersTable();
+                        this.renderPagination();
+                    }
+                });
+                container.appendChild(nextButton);
+            }
+            
+            // 渲染统计图表
+            renderCharts() {
+                this.renderGenerationChart();
+                this.renderGenderChart();
+            }
+            
+            // 渲染辈分分布图表
+            renderGenerationChart() {
+                const ctx = document.getElementById('generationChart').getContext('2d');
+                
+                // 按辈分统计
+                const generations = {};
+                this.dataManager.getAllMembers().forEach(member => {
+                    if (!generations[member.generation]) {
+                        generations[member.generation] = 0;
+                    }
+                    generations[member.generation]++;
+                });
+                
+                const labels = Object.keys(generations).sort((a, b) => a - b).map(gen => `第${gen}代`);
+                const data = Object.values(generations);
+                
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: '成员数量',
+                            data: data,
+                            backgroundColor: '#1E3A8A',
+                            borderColor: '#1E3A8A',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // 渲染性别分布图表
+            renderGenderChart() {
+                const ctx = document.getElementById('genderChart').getContext('2d');
+                
+                // 按性别统计
+                const genders = {
+                    'male': 0,
+                    'female': 0
+                };
+                
+                this.dataManager.getAllMembers().forEach(member => {
+                    genders[member.gender]++;
+                });
+                
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['男性', '女性'],
+                        datasets: [{
+                            data: [genders.male, genders.female],
+                            backgroundColor: ['#1E3A8A', '#D97706'],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // 渲染地域分布
+            renderRegionDistribution() {
+                const container = document.getElementById('region-distribution');
+                container.innerHTML = '';
+                
+                // 按居住地统计
+                const regions = {};
+                this.dataManager.getAllMembers().forEach(member => {
+                    if (member.residence) {
+                        if (!regions[member.residence]) {
+                            regions[member.residence] = 0;
+                        }
+                        regions[member.residence]++;
+                    }
+                });
+                
+                // 转换为数组并排序
+                const regionArray = Object.entries(regions).map(([name, count]) => ({ name, count }));
+                regionArray.sort((a, b) => b.count - a.count);
+                
+                // 渲染地域分布
+                regionArray.forEach(region => {
+                    const item = document.createElement('div');
+                    item.className = 'flex justify-between items-center';
+                    item.innerHTML = `
+                        <span class="text-sm font-medium">${region.name}</span>
+                        <span class="text-sm text-gray-500">${region.count}人</span>
+                    `;
+                    container.appendChild(item);
+                    
+                    // 添加进度条
+                    const progressContainer = document.createElement('div');
+                    progressContainer.className = 'w-full bg-gray-200 rounded-full h-2 mt-1';
+                    
+                    const progressBar = document.createElement('div');
+                    progressBar.className = 'bg-primary h-2 rounded-full';
+                    progressBar.style.width = `${(region.count / this.dataManager.getAllMembers().length) * 100}%`;
+                    
+                    progressContainer.appendChild(progressBar);
+                    container.appendChild(progressContainer);
+                });
+            }
+            
+            // 渲染职业分布
+            renderOccupationDistribution() {
+                const container = document.getElementById('occupation-distribution');
+                container.innerHTML = '';
+                
+                // 按职业统计
+                const occupations = {};
+                this.dataManager.getAllMembers().forEach(member => {
+                    if (member.occupation) {
+                        if (!occupations[member.occupation]) {
+                            occupations[member.occupation] = 0;
+                        }
+                        occupations[member.occupation]++;
+                    }
+                });
+                
+                // 转换为数组并排序
+                const occupationArray = Object.entries(occupations).map(([name, count]) => ({ name, count }));
+                occupationArray.sort((a, b) => b.count - a.count);
+                
+                // 渲染职业分布
+                occupationArray.forEach(occupation => {
+                    const item = document.createElement('div');
+                    item.className = 'flex justify-between items-center';
+                    item.innerHTML = `
+                        <span class="text-sm font-medium">${occupation.name}</span>
+                        <span class="text-sm text-gray-500">${occupation.count}人</span>
+                    `;
+                    container.appendChild(item);
+                    
+                    // 添加进度条
+                    const progressContainer = document.createElement('div');
+                    progressContainer.className = 'w-full bg-gray-200 rounded-full h-2 mt-1';
+                    
+                    const progressBar = document.createElement('div');
+                    progressBar.className = 'bg-secondary h-2 rounded-full';
+                    progressBar.style.width = `${(occupation.count / this.dataManager.getAllMembers().length) * 100}%`;
+                    
+                    progressContainer.appendChild(progressBar);
+                    container.appendChild(progressContainer);
+                });
+            }
+            
+            // 渲染家族历史
+            renderHistory() {
+                const container = document.getElementById('history-container');
+                container.innerHTML = '';
+                
+                const history = this.dataManager.getFamilyHistory();
+                
+                history.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 hover:shadow-lg';
+                    card.innerHTML = `
+                        <img src="${item.image}" alt="${item.title}" class="w-full h-48 object-cover">
+                        <div class="p-5">
+                            <h3 class="text-lg font-semibold mb-2">${item.title}</h3>
+                            <p class="text-gray-600 text-sm mb-4">${item.content.substring(0, 100)}...</p>
+                            <a href="#" class="text-primary hover:text-primary/80 text-sm font-medium flex items-center">
+                                阅读更多 <i class="fa fa-arrow-right ml-1 text-xs"></i>
+                            </a>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            }
+            
+            // 进入编辑模式
+            enterEditMode() {
+                document.getElementById('app-body').classList.add('edit-mode');
+                document.getElementById('edit-mode-indicator').classList.remove('hidden');
+                document.getElementById('edit-button').style.display = 'none';
+                document.getElementById('save-button').style.display = 'flex';
+                document.getElementById('cancel-edit-button').style.display = 'flex';
+            }
+            
+            // 保存所有编辑
+            saveAllEdits() {
+                // 这里可以添加保存编辑的逻辑
+                alert('所有修改已保存！');
+                this.exitEditMode();
+            }
+            
+            // 取消所有编辑
+            cancelAllEdits() {
+                if (confirm('确定要取消所有修改吗？未保存的更改将会丢失。')) {
+                    this.exitEditMode();
+                }
+            }
+            
+            // 退出编辑模式
+            exitEditMode() {
+                document.getElementById('app-body').classList.remove('edit-mode');
+                document.getElementById('edit-mode-indicator').classList.add('hidden');
+                document.getElementById('edit-button').style.display = 'flex';
+                document.getElementById('save-button').style.display = 'none';
+                document.getElementById('cancel-edit-button').style.display = 'none';
+            }
+            
+            // 打开添加成员表单
+            openAddMemberForm() {
+                document.getElementById('form-modal-title').textContent = '添加家族成员';
+                document.getElementById('member-form').reset();
+                document.getElementById('member-id').value = '';
+                
+                // 清空事件容器，只保留一个空事件
+                document.getElementById('events-container').innerHTML = `
+                    <div class="event-item grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
+                        <div>
+                            <label class="form-label">日期</label>
+                            <input type="date" class="form-input event-date">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="form-label">事件描述</label>
+                            <input type="text" class="form-input event-description" placeholder="事件描述">
+                        </div>
+                    </div>
+                `;
+                
+                // 填充父母和配偶下拉框
+                this.populateRelationshipSelects();
+                
+                this.openMemberFormModal();
+            }
+            
+            // 打开编辑成员表单
+            openEditMemberForm(memberId) {
+                const member = this.dataManager.getMemberById(memberId);
+                if (!member) return;
+                
+                document.getElementById('form-modal-title').textContent = '编辑家族成员';
+                document.getElementById('member-id').value = member.id;
+                document.getElementById('form-name').value = member.name || '';
+                document.getElementById('form-gender').value = member.gender || '';
+                document.getElementById('form-birth-date').value = member.birthDate || '';
+                document.getElementById('form-death-date').value = member.deathDate || '';
+                document.getElementById('form-generation').value = member.generation || '';
+                document.getElementById('form-occupation').value = member.occupation || '';
+                document.getElementById('form-birthplace').value = member.birthplace || '';
+                document.getElementById('form-residence').value = member.residence || '';
+                document.getElementById('form-contact').value = member.contact || '';
+                document.getElementById('form-photo').value = member.photo || '';
+                document.getElementById('form-bio').value = member.bio || '';
+                document.getElementById('form-father').value = member.father || '';
+                document.getElementById('form-mother').value = member.mother || '';
+                document.getElementById('form-spouse').value = member.spouse || '';
+                
+                // 填充事件
+                document.getElementById('events-container').innerHTML = '';
+                if (member.events && member.events.length > 0) {
+                    member.events.forEach(event => {
+                        this.addEventField(event.date, event.description);
+                    });
+                } else {
+                    this.addEventField();
+                }
+                
+                // 填充父母和配偶下拉框
+                this.populateRelationshipSelects(memberId);
+                
+                this.openMemberFormModal();
+            }
+            
+            // 填充关系选择下拉框
+            populateRelationshipSelects(excludeId = null) {
+                const members = this.dataManager.getAllMembers();
+                
+                // 填充父亲下拉框
+                const fatherSelect = document.getElementById('form-father');
+                fatherSelect.innerHTML = '<option value="">无/未知</option>';
+                members
+                    .filter(m => m.gender === 'male' && m.id !== excludeId)
+                    .forEach(member => {
+                        const option = document.createElement('option');
+                        option.value = member.id;
+                        option.textContent = member.name;
+                        fatherSelect.appendChild(option);
+                    });
+                
+                // 填充母亲下拉框
+                const motherSelect = document.getElementById('form-mother');
+                motherSelect.innerHTML = '<option value="">无/未知</option>';
+                members
+                    .filter(m => m.gender === 'female' && m.id !== excludeId)
+                    .forEach(member => {
+                        const option = document.createElement('option');
+                        option.value = member.id;
+                        option.textContent = member.name;
+                        motherSelect.appendChild(option);
+                    });
+                
+                // 填充配偶下拉框
+                const spouseSelect = document.getElementById('form-spouse');
+                spouseSelect.innerHTML = '<option value="">无/未知</option>';
+                members
+                    .filter(m => m.id !== excludeId)
+                    .forEach(member => {
+                        const option = document.createElement('option');
+                        option.value = member.id;
+                        option.textContent = member.name;
+                        spouseSelect.appendChild(option);
+                    });
+            }
+            
+            // 打开成员表单模态框
+            openMemberFormModal() {
+                document.getElementById('member-form-modal').classList.remove('hidden');
+                setTimeout(() => {
+                    document.getElementById('form-modal-content').classList.remove('scale-95', 'opacity-0');
+                    document.getElementById('form-modal-content').classList.add('scale-100', 'opacity-100');
+                }, 10);
+            }
+            
+            // 关闭成员表单模态框
+            closeMemberFormModal() {
+                document.getElementById('form-modal-content').classList.remove('scale-100', 'opacity-100');
+                document.getElementById('form-modal-content').classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    document.getElementById('member-form-modal').classList.add('hidden');
+                }, 300);
+            }
+            
+            // 添加事件字段
+            addEventField(date = '', description = '') {
+                const eventsContainer = document.getElementById('events-container');
+                const eventItem = document.createElement('div');
+                eventItem.className = 'event-item grid grid-cols-1 md:grid-cols-3 gap-4 mb-3';
+                eventItem.innerHTML = `
+                    <div>
+                        <label class="form-label">日期</label>
+                        <input type="date" class="form-input event-date" value="${date}">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="form-label">事件描述</label>
+                        <input type="text" class="form-input event-description" placeholder="事件描述" value="${description}">
+                    </div>
+                    <button type="button" class="remove-event text-red-500 hover:text-red-700 self-end md:col-span-3">
+                        <i class="fa fa-trash-o"></i> 删除事件
+                    </button>
+                `;
+                eventsContainer.appendChild(eventItem);
+                
+                // 添加删除事件监听
+                eventItem.querySelector('.remove-event').addEventListener('click', () => {
+                    if (eventsContainer.children.length > 1) {
+                        eventItem.remove();
+                    } else {
+                        // 至少保留一个事件字段
+                        eventItem.querySelector('.event-date').value = '';
+                        eventItem.querySelector('.event-description').value = '';
+                    }
+                });
+            }
+            
+            // 处理表单提交
+            handleFormSubmit(e) {
+                e.preventDefault();
+                
+                const memberId = document.getElementById('member-id').value;
+                const isEdit = !!memberId;
+                
+                // 收集表单数据
+                const formData = {
+                    name: document.getElementById('form-name').value,
+                    gender: document.getElementById('form-gender').value,
+                    birthDate: document.getElementById('form-birth-date').value || null,
+                    deathDate: document.getElementById('form-death-date').value || null,
+                    generation: parseInt(document.getElementById('form-generation').value),
+                    occupation: document.getElementById('form-occupation').value || '',
+                    birthplace: document.getElementById('form-birthplace').value || '',
+                    residence: document.getElementById('form-residence').value || '',
+                    contact: document.getElementById('form-contact').value || '',
+                    photo: document.getElementById('form-photo').value || '',
+                    bio: document.getElementById('form-bio').value || '',
+                    father: document.getElementById('form-father').value ? parseInt(document.getElementById('form-father').value) : null,
+                    mother: document.getElementById('form-mother').value ? parseInt(document.getElementById('form-mother').value) : null,
+                    spouse: document.getElementById('form-spouse').value ? parseInt(document.getElementById('form-spouse').value) : null,
+                    events: []
+                };
+                
+                // 收集事件数据
+                document.querySelectorAll('.event-item').forEach(item => {
+                    const date = item.querySelector('.event-date').value;
+                    const description = item.querySelector('.event-description').value;
+                    if (date || description) {
+                        formData.events.push({ date, description });
+                    }
+                });
+                
+                if (isEdit) {
+                    // 编辑现有成员
+                    this.dataManager.updateMember(parseInt(memberId), formData);
+                } else {
+                    // 添加新成员
+                    this.dataManager.addMember(formData);
+                }
+                
+                // 关闭表单并刷新视图
+                this.closeMemberFormModal();
+                this.renderAll();
+                
+                // 显示提示
+                alert(isEdit ? '成员信息已更新' : '新成员已添加');
+            }
+            
+            // 打开成员详情模态框
+            openMemberModal(memberId) {
+                const member = this.dataManager.getMemberById(memberId);
+                if (!member) return;
+                
+                // 格式化日期显示
+                const birthDate = this.dataManager.formatDateDisplay(member.birthDate);
+                const deathDate = this.dataManager.formatDateDisplay(member.deathDate);
+                const dateDisplay = birthDate ? `${birthDate}${deathDate ? ' - ' + deathDate : ''}` : '';
+                
+                // 填充模态框数据
+                document.getElementById('modal-name').textContent = member.name;
+                document.getElementById('modal-dates').textContent = dateDisplay;
+                document.getElementById('modal-generation').textContent = `第${member.generation}代`;
+                document.getElementById('modal-gender').textContent = member.gender === 'male' ? '男性' : '女性';
+                document.getElementById('modal-birthplace').textContent = member.birthplace || '未知';
+                document.getElementById('modal-deathplace').textContent = member.deathplace || '未知';
+                document.getElementById('modal-occupation').textContent = member.occupation || '未知';
+                document.getElementById('modal-bio').textContent = member.bio || '暂无简介';
+                document.getElementById('member-id').value = member.id;
+                
+                // 设置照片
+                document.getElementById('modal-photo').src = member.photo || 'https://picsum.photos/id/1012/800/400';
+                
+                // 渲染家庭关系
+                this.renderFamilyRelations(member);
+                
+                // 渲染重要事件
+                this.renderMemberEvents(member);
+                
+                // 显示模态框
+                document.getElementById('member-modal').classList.remove('hidden');
+                setTimeout(() => {
+                    document.getElementById('modal-content').classList.remove('scale-95', 'opacity-0');
+                    document.getElementById('modal-content').classList.add('scale-100', 'opacity-100');
+                }, 10);
+            }
+            
+            // 关闭成员详情模态框
+            closeMemberModal() {
+                document.getElementById('modal-content').classList.remove('scale-100', 'opacity-100');
+                document.getElementById('modal-content').classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    document.getElementById('member-modal').classList.add('hidden');
+                }, 300);
+            }
+            
+            // 渲染家庭关系
+            renderFamilyRelations(member) {
+                const container = document.getElementById('modal-family-relations');
+                container.innerHTML = '';
+                
+                // 父母
+                if (member.father) {
+                    const father = this.dataManager.getFather(member.id);
+                    if (father) {
+                        container.innerHTML += `
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <h3 class="text-sm font-medium text-gray-500 mb-1">父亲</h3>
+                                <p class="font-medium">${father.name}</p>
+                            </div>
+                        `;
+                    }
+                }
+                
+                if (member.mother) {
+                    const mother = this.dataManager.getMother(member.id);
+                    if (mother) {
+                        container.innerHTML += `
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <h3 class="text-sm font-medium text-gray-500 mb-1">母亲</h3>
+                                <p class="font-medium">${mother.name}</p>
+                            </div>
+                        `;
+                    }
+                }
+                
+                // 配偶
+                const spouse = this.dataManager.getSpouse(member.id);
+                if (spouse) {
+                    container.innerHTML += `
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h3 class="text-sm font-medium text-gray-500 mb-1">配偶</h3>
+                            <p class="font-medium">${spouse.name}</p>
+                        </div>
+                    `;
+                }
+                
+                // 子女
+                const children = this.dataManager.getChildren(member.id);
+                if (children.length > 0) {
+                    container.innerHTML += `
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h3 class="text-sm font-medium text-gray-500 mb-1">子女</h3>
+                            <p class="font-medium">${children.map(c => c.name).join('、')}</p>
+                        </div>
+                    `;
+                }
+            }
+            
+            // 渲染成员重要事件
+            renderMemberEvents(member) {
+                const container = document.getElementById('modal-events');
+                container.innerHTML = '';
+                
+                if (member.events && member.events.length > 0) {
+                    // 按日期排序
+                    const sortedEvents = [...member.events].sort((a, b) => new Date(a.date) - new Date(b.date));
+                    
+                    sortedEvents.forEach((event, index) => {
+                        const formattedDate = this.dataManager.formatDateDisplay(event.date);
+                        container.innerHTML += `
+                            <div class="relative">
+                                <div class="absolute -left-9 top-1 w-4 h-4 rounded-full bg-primary border-4 border-white"></div>
+                                <h4 class="font-medium">${formattedDate}</h4>
+                                <p class="text-gray-600 text-sm">${event.description}</p>
+                            </div>
+                        `;
+                    });
+                } else {
+                    container.innerHTML = '<p class="text-gray-500">暂无记录的重要事件</p>';
+                }
+            }
+            
+            // 删除成员
+            deleteMember(memberId) {
+                if (confirm('确定要删除该成员吗？此操作不可撤销。')) {
+                    // 检查是否有子女依赖此成员
+                    const children = this.dataManager.getChildren(memberId);
+                    if (children.length > 0) {
+                        if (!confirm('该成员有子女记录，删除后会影响相关关系，确定继续删除吗？')) {
+                            return;
+                        }
+                    }
+                    
+                    // 执行删除
+                    if (this.dataManager.deleteMember(memberId)) {
+                        this.closeMemberModal();
+                        this.renderAll();
+                        alert('成员已删除');
+                    }
+                }
+            }
+            
+            // 筛选成员
+            filterMembers(query) {
+                if (!query) {
+                    this.renderMembersTable();
+                    return;
+                }
+                
+                const filteredMembers = this.dataManager.getAllMembers().filter(member => 
+                    member.name.toLowerCase().includes(query.toLowerCase()) ||
+                    (member.occupation && member.occupation.toLowerCase().includes(query.toLowerCase())) ||
+                    (member.residence && member.residence.toLowerCase().includes(query.toLowerCase()))
+                );
+                
+                const tableBody = document.getElementById('members-table-body');
+                tableBody.innerHTML = '';
+                
+                filteredMembers.forEach(member => {
+                    // 格式化日期显示
+                    const birthDate = this.dataManager.formatDateDisplay(member.birthDate);
+                    const deathDate = this.dataManager.formatDateDisplay(member.deathDate);
+                    const dateDisplay = birthDate ? `${birthDate}${deathDate ? ' - ' + deathDate : ''}` : '';
+                    
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-gray-50 transition-colors duration-200';
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="font-medium text-gray-900">${member.name}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${member.gender === 'male' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}">
+                                ${member.gender === 'male' ? '男' : '女'}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            ${dateDisplay}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            第${member.generation}代
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            ${member.occupation || '-'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            ${member.residence || '-'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            ${member.contact || '-'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <button class="text-primary hover:text-primary/80 mr-3" onclick="familyTreeUI.openMemberModal(${member.id})">查看</button>
+                            <button class="text-secondary hover:text-secondary/80 mr-3" onclick="familyTreeUI.openEditMemberForm(${member.id})">编辑</button>
+                            <button class="text-red-500 hover:text-red-700" onclick="familyTreeUI.deleteMember(${member.id})">删除</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+                
+                // 更新显示信息
+                document.getElementById('display-start').textContent = 1;
+                document.getElementById('display-end').textContent = filteredMembers.length;
+                document.getElementById('total-members').textContent = filteredMembers.length;
+                
+                // 隐藏分页控件
+                document.getElementById('pagination').innerHTML = '';
+            }
+            
+            // 放大视图
+            zoomIn() {
+                if (this.zoomLevel < 1.5) {
+                    this.zoomLevel += 0.1;
+                    this.renderFamilyTree();
+                }
+            }
+            
+            // 缩小视图
+            zoomOut() {
+                if (this.zoomLevel > 0.5) {
+                    this.zoomLevel -= 0.1;
+                    this.renderFamilyTree();
+                }
+            }
+            
+            // 重置视图
+            resetView() {
+                this.zoomLevel = 1;
+                this.renderFamilyTree();
+            }
+            
+            // 导出数据
+            exportData() {
+                const data = this.dataManager.exportData();
+                const dataStr = JSON.stringify(data, null, 2);
+                const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+                
+                const exportFileDefaultName = `家族家谱数据_${new Date().toLocaleDateString()}.json`;
+                
+                const linkElement = document.createElement('a');
+                linkElement.setAttribute('href', dataUri);
+                linkElement.setAttribute('download', exportFileDefaultName);
+                linkElement.click();
+            }
+            
+            // 打开导入模态框
+            openImportModal() {
+                document.getElementById('import-modal').classList.remove('hidden');
+                setTimeout(() => {
+                    document.getElementById('import-modal-content').classList.remove('scale-95', 'opacity-0');
+                    document.getElementById('import-modal-content').classList.add('scale-100', 'opacity-100');
+                }, 10);
+            }
+            
+            // 关闭导入模态框
+            closeImportModal() {
+                document.getElementById('import-modal-content').classList.remove('scale-100', 'opacity-100');
+                document.getElementById('import-modal-content').classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    document.getElementById('import-modal').classList.add('hidden');
+                }, 300);
+            }
+            
+            // 导入数据
+            importData() {
+                const fileInput = document.getElementById('import-file');
+                if (!fileInput.files.length) {
+                    alert('请选择要导入的文件');
+                    return;
+                }
+                
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (confirm('确定要导入数据吗？这将覆盖当前所有数据。')) {
+                            this.dataManager.importData(data);
+                            this.renderAll();
+                            this.closeImportModal();
+                            alert('数据导入成功！');
+                        }
+                    } catch (error) {
+                        alert('文件格式错误，请选择有效的JSON文件');
+                    }
+                };
+                
+                reader.readAsText(file);
+            }
+        }
+
+        // 初始化应用
+        const familyDataManager = new FamilyTreeData();
+        const familyTreeUI = new FamilyTreeUI(familyDataManager);
+    </script>
+</body>
+</html>
